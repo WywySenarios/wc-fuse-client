@@ -1,8 +1,8 @@
 module github.com/WywySenarios/wc-fuse-client
 
-go 1.24.0
+go 1.27.0
 
-toolchain go1.24.4
+toolchain go1.27.4
 
 require (
 	github.com/WywySenarios/wc-fuse v0.0.0-20261019005228-668301ae41c0
