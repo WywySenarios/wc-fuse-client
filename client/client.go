@@ -23,16 +23,17 @@ func New(socket string, logger *wclog.Logger) *Client {
 }
 
 // Request a workspace mount and return its mount point.
-func (c *Client) Mount(sessionID, projectRoot string) (string, error) {
+func (c *Client) Mount(sessionID, projectRoot, target string) (string, error) {
 	resp, err := c.do(protocol.Request{
 		Op:          protocol.OpMount,
 		SessionID:   sessionID,
 		ProjectRoot: projectRoot,
+		Target:      target,
 	})
 	if err != nil {
 		return "", err
 	}
-	c.log("wc-fuse: mounted %s for session %s at %s", projectRoot, sessionID, resp.MountPoint)
+	c.log("wc-fuse: mounted %s for session %s target %s at %s", projectRoot, sessionID, target, resp.MountPoint)
 	return resp.MountPoint, nil
 }
 

@@ -14,6 +14,11 @@ import (
 	"github.com/WywySenarios/wc-fuse/protocol"
 )
 
+const (
+	exTarget        = "ex-target"
+	exUnknownTarget = "ex-unknown-target"
+)
+
 // fakeDaemon speaks the control protocol over a unix socket. It stands
 // in for the host daemon so this module's tests do not depend on the
 // wc-fuse (host) module.
@@ -64,6 +69,8 @@ func (d *fakeDaemon) serve(conn net.Conn) {
 		case protocol.OpMount:
 			if !d.allowed(req.ProjectRoot) {
 				resp = protocol.Response{Code: protocol.CodeDenied, Error: "not allowed"}
+			} else if req.Target != exTarget {
+				resp = protocol.Response{Code: protocol.CodeDenied, Error: "target not allowed"}
 			} else {
 				d.mu.Lock()
 				d.open++
@@ -113,7 +120,7 @@ func TestClientRoundTrip(t *testing.T) {
 	d, socket := newFakeDaemon(t, "/srv/wc/projects")
 	c := client.New(socket, nil)
 
-	mp, err := c.Mount("s1", "/srv/wc/projects/proj")
+	mp, err := c.Mount("s1", "/srv/wc/projects/proj", exTarget)
 	if err != nil {
 		t.Fatalf("Mount: %v", err)
 	}
@@ -140,7 +147,7 @@ func TestClientRefusesDisallowedRoot(t *testing.T) {
 	_, socket := newFakeDaemon(t, "/srv/wc/projects")
 	c := client.New(socket, nil)
 
-	if _, err := c.Mount("s1", "/etc"); err == nil {
+	if _, err := c.Mount("s1", "/etc", exTarget); err == nil {
 		t.Fatal("Mount of a root outside the allowlist must fail")
 	}
 }
@@ -149,7 +156,7 @@ func TestClientDaemonErrorIsTyped(t *testing.T) {
 	_, socket := newFakeDaemon(t, "/srv/wc/projects")
 	c := client.New(socket, nil)
 
-	_, err := c.Mount("s1", "/etc")
+	_, err := c.Mount("s1", "/etc", exTarget)
 	if err == nil {
 		t.Fatal("Mount of a root outside the allowlist must fail")
 	}
@@ -159,5 +166,22 @@ func TestClientDaemonErrorIsTyped(t *testing.T) {
 	}
 	if perr.Code != protocol.CodeDenied {
 		t.Errorf("code = %q, want %q", perr.Code, protocol.CodeDenied)
+	}
+}
+
+func TestClientUnknownTargetReturnsDeniedError(t *testing.T) {
+	_, socket := newFakeDaemon(t, "/srv/wc/projects")
+	c := client.New(socket, nil)
+
+	_, err := c.Mount("s1", "/srv/wc/projects/proj", exUnknownTarget)
+	if err == nil {
+		t.Fatal("Mount with an unknown target must fail")
+	}
+	var perr *protocol.Error
+	if !errors.As(err, &perr) {
+		t.Fatalf("error is %T, want *protocol.Error", err)
+	}
+	if perr.Code != protocol.CodeDenied || perr.Message != "target not allowed" {
+		t.Errorf("error = %+v, want code %q message %q", perr, protocol.CodeDenied, "target not allowed")
 	}
 }
